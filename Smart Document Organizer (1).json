@@ -1,0 +1,632 @@
+{
+  "name": "Smart Document Organizer",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        208
+      ],
+      "id": "323112d2-ffa4-4555-80ac-664a3bf48ce2",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "abIytP2t7EkFJyJ8",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "99978da0-7ef2-4c42-b700-6cc56b207bde",
+      "name": "Telegram File Receiver",
+      "webhookId": "1b3535f3-674e-4a6b-a8d4-712cc7be3210",
+      "credentials": {
+        "telegramApi": {
+          "id": "9w7AKp1bQEMkr8gZ",
+          "name": "Document Organizer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.document.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        -16
+      ],
+      "id": "54045291-fb63-4648-9d26-30ba76afeb29",
+      "name": "Download Telegram File",
+      "webhookId": "96ed1723-9fa2-43e6-b650-8e3807025fc4",
+      "credentials": {
+        "telegramApi": {
+          "id": "9w7AKp1bQEMkr8gZ",
+          "name": "Document Organizer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        112
+      ],
+      "id": "ec0f3914-e890-46c5-872d-4d08bea842c8",
+      "name": "Extract PDF Content"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an intelligent document organiser.\n\nAnalyse the following document content and identify what the document is about.\n\nDocument content:\n{{ $json.text }}\n\nClassify it into exactly one category: Academic, Financial, Personal, Work, Others.\n\nIdentify:\n1. Document category.\n2. Document type.\n3. A meaningful filename (without special characters).\n4. A short description.\n\nReturn only valid JSON in this format:\n{\"category\":\"Academic\",\"document_type\":\"Marksheet\",\"filename\":\"Semester_5_Marksheet.pdf\",\"description\":\"Semester 5 academic marksheet\"}\n\nNever invent information. If the content is unclear, use Others.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        672,
+        0
+      ],
+      "id": "671db84e-37de-4d27-9eda-d1eed2d61497",
+      "name": "AI File Categorizer"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn items.map(item => {\n  const raw = item.json.text || item.json.output || \"\";\n\n  const match = raw.match(/\\{[\\s\\S]*\\}/);\n\n  if (!match) {\n    throw new Error(\"Gemini did not return valid JSON\");\n  }\n\n  const result = JSON.parse(match[0]);\n\n  return {\n    json: {\n      category: result.category,\n      document_type: result.document_type,\n      filename: result.filename,\n      description: result.description\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "68c1cf49-0c5a-4b7d-a27d-a68584c540c5",
+      "name": "Prepare File Upload"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        1184,
+        -336
+      ],
+      "id": "3238cd7d-3ba9-4639-8c6b-b668fceb202c",
+      "name": "Merge File Data"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Academic",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "cb6fd083-7241-4e20-bdab-eb22450af168"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "29c0489d-273c-449c-a1ab-1981e2a41e52",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "financial",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "44e1089a-6724-4ae4-bd6e-a20ca7da44c1",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Personal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6472da9a-c36c-4461-9def-1403926d3c37",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Work",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "f2889e7a-9d0a-4b37-9ca3-5793a742af66",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Others",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1264,
+        -48
+      ],
+      "id": "5e6847b9-5a6e-4336-814e-1aab8c7fbd9c",
+      "name": "Route by File Category"
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Merge File Data').item.json.filename }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1GqlkLIXg4PzlOVVZVvqwHKk7v5jkGv1g",
+          "mode": "list",
+          "cachedResultName": "academic",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1GqlkLIXg4PzlOVVZVvqwHKk7v5jkGv1g"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1488,
+        -384
+      ],
+      "id": "db73d5ff-5835-4c45-b5a6-8e3675c5bc26",
+      "name": "Upload Academic File",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cgLrYcNWJq20WcmV",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Merge File Data').item.json.filename }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1OC1F4X4W9kMQLBCO4LIdVVXDNZaMRmoq",
+          "mode": "list",
+          "cachedResultName": "financial",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1OC1F4X4W9kMQLBCO4LIdVVXDNZaMRmoq"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1488,
+        -192
+      ],
+      "id": "c7708957-3ac4-4bb1-82ef-d731ba357ee4",
+      "name": "Upload Financial File",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cgLrYcNWJq20WcmV",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Merge File Data').item.json.filename }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1LKFGmIdkqip6c6E6f2DmT02zH8xi2Mh_",
+          "mode": "list",
+          "cachedResultName": "personal",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1LKFGmIdkqip6c6E6f2DmT02zH8xi2Mh_"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1504,
+        -16
+      ],
+      "id": "103dc369-bac6-4ad6-b5a1-3cdb023173bd",
+      "name": "Upload Personal File",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cgLrYcNWJq20WcmV",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Merge File Data').item.json.filename }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1nMigSetNB66_RUIoO-cKboY5clDze0yz",
+          "mode": "list",
+          "cachedResultName": "work",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1nMigSetNB66_RUIoO-cKboY5clDze0yz"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1488,
+        192
+      ],
+      "id": "cf3bfbd7-f9fc-467c-8b1d-a0842bd08950",
+      "name": "Upload Work File",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cgLrYcNWJq20WcmV",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1NIH4sO7i_yXejeR7Wv_Jo3Ovq4CGf3oZ",
+          "mode": "list",
+          "cachedResultName": "others",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1NIH4sO7i_yXejeR7Wv_Jo3Ovq4CGf3oZ"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1488,
+        384
+      ],
+      "id": "d3d23f8e-13b9-43b1-87ed-adc04c112781",
+      "name": "Upload Other Files",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cgLrYcNWJq20WcmV",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram File Receiver').item.json.message.chat.id }}",
+        "text": "=🎉 Document Successfully Organized!  📄 File: {{ $('Merge File Data').first().json.filename }}  📂 Category: {{ $('Merge File Data').first().json.category }}  📝 Description: {{ $('Merge File Data').first().json.description }}  ✅ Your document has been successfully uploaded to Google Drive!  Smart Document Organizer 🤖",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1824,
+        48
+      ],
+      "id": "f410294c-5bba-4b14-8734-cfb5022e7c1e",
+      "name": "Send Telegram Confirmation",
+      "webhookId": "7174a5bb-82d0-48b0-b5e8-4d05e21eb242",
+      "credentials": {
+        "telegramApi": {
+          "id": "9w7AKp1bQEMkr8gZ",
+          "name": "Document Organizer"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI File Categorizer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram File Receiver": {
+      "main": [
+        [
+          {
+            "node": "Download Telegram File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Telegram File": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Content",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge File Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Content": {
+      "main": [
+        [
+          {
+            "node": "AI File Categorizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI File Categorizer": {
+      "main": [
+        [
+          {
+            "node": "Prepare File Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare File Upload": {
+      "main": [
+        [
+          {
+            "node": "Merge File Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge File Data": {
+      "main": [
+        [
+          {
+            "node": "Route by File Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by File Category": {
+      "main": [
+        [
+          {
+            "node": "Upload Academic File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upload Financial File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upload Personal File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upload Work File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upload Other Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Academic File": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Financial File": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Personal File": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Work File": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Other Files": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "607cc276-bbd0-43e8-8e5f-36a1ad2dc31a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0b8340ab1924729b7ea3c0e733d8362fc19d86fb9fcbc1fc7fed6e44b76dc04e"
+  },
+  "nodeGroups": [],
+  "id": "3nEobWebCB8Hxlwf",
+  "tags": []
+}
